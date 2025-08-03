@@ -1,64 +1,93 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
-
+import ScrollDemo from "@/components/ScrollDemo";
+import { Button, StyleSheet } from "react-native";
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withRepeat,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 export default function HomeScreen() {
+  const translateX = useSharedValue<number>(0);
+  const translateY = useSharedValue<number>(0);
+  const opacity = useSharedValue<number>(1);
+  const pressed = useSharedValue<boolean>(false);
+
+  const tap = Gesture.Tap()
+    .onBegin(() => {
+      pressed.value = true;
+    })
+    .onFinalize(() => {
+      pressed.value = false;
+    });
+  const pan = Gesture.Pan()
+    .onBegin(() => {
+      pressed.value = true;
+    })
+    .onChange((event) => {
+      translateX.value += event.changeX;
+      translateY.value = event.translationY;
+    })
+    .onFinalize((event) => {
+      translateX.value = withDecay({
+        velocity: event.velocityX / 2,
+        rubberBandEffect: true,
+        clamp: [0, 200],
+      });
+      translateY.value = 0;
+
+      pressed.value = false;
+    });
+  const handlePress = () => {
+    translateX.value += 50;
+    opacity.value = opacity.value === 1 ? 0.5 : 1;
+  };
+  const animatedStyles = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: withSpring(translateX.value) },
+      { translateY: withSpring(translateY.value) },
+    ],
+    opacity: withRepeat(
+      withTiming(opacity.value, {
+        duration: 1000,
+        easing: Easing.inOut(Easing.quad),
+      }),
+      10,
+      true
+    ),
+    backgroundColor: withSpring(pressed.value ? "white" : "blue"),
+  }));
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <GestureDetector gesture={pan}>
+          <Animated.View style={[styles.animatedViewStyle, animatedStyles]} />
+        </GestureDetector>
+      </GestureHandlerRootView>
+      <Button title="Go to the right" onPress={handlePress} />
+      <ScrollDemo />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  animatedViewStyle: {
+    width: 120,
+    height: 120,
+    backgroundColor: "green",
+    borderRadius: 20,
+    marginVertical: 50,
+  },
   titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   stepContainer: {
@@ -70,6 +99,6 @@ const styles = StyleSheet.create({
     width: 290,
     bottom: 0,
     left: 0,
-    position: 'absolute',
+    position: "absolute",
   },
 });
